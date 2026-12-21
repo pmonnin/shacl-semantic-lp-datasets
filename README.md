@@ -44,6 +44,8 @@ Datasets are available in the ``data/`` folder and are structured as follows:
 * The ``validation-reports/`` folder contains:
   * The validation reports and their statistics for the full dataset, the train+TBox dataset and the train+val+TBox dataset, using safe IRIs (where invalid characters are URL encoded)
   * **iri_map** linking each IRI that was encoded to its safe IRI (IRIs that are not in this dictionary are unchanged)
+  * **violations_full**, **violations_train** and **violations_train+val**, the sets of violations of each validation report. Each violation is a tuple ``(focus node, source shape, path, constraint component, value)`` of rdflib terms with safe IRIs, where ``value`` is ``None`` when the violation has none (e.g., ``sh:minCount``, ``sh:maxCount``). Non-conformant nodes are the focus nodes of these violations
+  * **test_triples_fixing** and **test_triples_introducing**, the sets of test triples ``(head id, relation id, tail id)`` that fix, respectively introduce, at least one violation when added to the train+val dataset
 
 ## Re-building the datasets
 
@@ -103,7 +105,10 @@ Datasets are available in the ``data/`` folder and are structured as follows:
     * See the ``validate_graph.py`` Python script to compute validation reports on the datasets
     * Take into account that validation reports use safe IRIs, as some IRIs are invalid (e.g., the YAGO3-10+ dataset contains ``"`` in IRIs). The **iri_map** dictionary links each original IRI that was encoded to its safe IRI. To move from safe IRIs back to the original ones, invert it (the encoding is injective) and leave IRIs that are not in it unchanged, e.g., ``safe2iri = {v: k for k, v in iri_map.items()}`` then ``safe2iri.get(safe_iri, safe_iri)``
     * See [``validate_graph_all.sh``](validate_graph_all.sh)
-9. Compute validation reports statistics on full datasets, train+TBox, train+val+TBox datasets and extract the non-conformant nodes for each dataset
+9. Compute validation reports statistics and extract the violations of each dataset, and the test triples that fix or introduce violations
+    * In the link prediction setting, models are trained on the train set, tuned on the val set and predict the test set. The reference graph is therefore the train+val+TBox dataset. The main statistics compare it with the full dataset (train+val → full), i.e., they measure the effect of adding only the test triples on conformance (nodes and violations fixed or introduced, by constraint component, and test triples fixing or introducing violations). Two other comparisons are given as context: adding only the val triples (train → train+val), and adding the val and test triples together (train → full)
+    * Violations are compared across reports by their ``(focus node, source shape, path, constraint component, value)`` tuple, as results are blank nodes
+    * As ``rdf:type`` and TBox triples are the same in all datasets, a violation fixed or introduced by the test triples is linked to the test triple ``(h, r, t)`` when it has a value ``t`` on the path ``r`` of the node ``h``, and to all the test triples ``(h, r, *)`` otherwise. Adding triples can only fix ``sh:minCount`` violations
     * See the ``validation_reports_statistics.py`` Python script to get statistics about the validation reports 
     * See [``validation_reports_statistics_all.sh``](validation_reports_statistics_all.sh)``
 
